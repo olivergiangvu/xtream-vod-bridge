@@ -1,81 +1,150 @@
-# Installation and recovery — v0.6.0
+# Install Xtream VOD Unified v0.6.2
 
-[Home](../README.md) · [Usage](usage.md) · [Operations](operations.md) · [DR](deployment/homedocker-v0.6.md)
+[Home](../README.md) · [Use the addon](usage.md) · [Operations](operations.md)
 
-## Choose the correct installation path
+## Before you start
 
-**A. Restore the accepted HomeDocker image (recommended for HomeDocker replacement).** This repository does **not** distribute a pullable v0.6.0 Docker image. The authoritative binary is archived in the private encrypted Restic/OneDrive backup. Restore its exact tar, the original private `production.env`, external SQLite volume and nginx configuration.
+You need Linux, Docker Compose, a trusted HTTPS hostname and host nginx with auth_request support, plus an authorized Xtream VOD provider. This source release requires a local Docker build; it does not ship a registry image. Use the Unified Dockerfile, not the old two-service setup.
 
-**B. Build from source (developers/test only).** The locally hotfixed production image is **not proven equivalent** to a fresh `Dockerfile.unified` build. Never silently replace the running production image with a freshly built one.
+If restoring an existing installation, use its own protected image/Compose/database backup instead of creating a new volume. The root compose.yaml is a historical HomeDocker reference. See [historical recovery reference](https://github.com/olivergiangvu/xtream-vod-bridge/blob/v0.6.0/docs/install.md).
 
-The root [`compose.yaml`](../compose.yaml) is a *reference* pinned to the HomeDocker image SHA, not a turnkey deployment. It requires an existing external volume and a private `production.env`.
-
-## Prerequisites
-
-- Linux server with Docker Engine, `docker compose` plugin and a host-level nginx reverse proxy with trusted HTTPS certificate.
-- Private storage/credentials for a permitted Xtream or M3U VOD provider and matching `SOURCE_SECRETS_KEY`; never include the provider password inside a public URL.
-- Private persisted SQLite volume `xtream-vod-bridge_xtream_vod_index` for HomeDocker restores; **do not create an empty replacement volume and mistake it for a successful restore**.
-- Port `127.0.0.1:18769` available on host and nginx HTTPS port `18450` allocated per your current plan. Other installations can choose different loopback ports but must update nginx and Compose together.
-
-## Path A — restore existing HomeDocker
-
-1. Restore the canonical private files to `/opt/homedocker/stacks/xtream-vod-unified/` and protect them (`production.env` owner root, mode 0600). Restore nginx vhost/auth snippet and the volume **with no active old writers**.
-2. Recover the archived Docker image, verify its archive integrity via your backup manifest, and load it:
-   ```bash
-   sudo docker load -i /path/to/verified/local-images/7a00ea49da7ff90bcff1823c45b183a779c5ea46424331fa397308c3ab6e1ebd.tar
-   sudo docker image inspect sha256:7a00ea49da7ff90bcff1823c45b183a779c5ea46424331fa397308c3ab6e1ebd --format '{{.Id}}'
-   ```
-   Inspect output must be **exactly** `sha256:7a00ea49da7ff90bcff1823c45b183a779c5ea46424331fa397308c3ab6e1ebd`. A local tag is optional; GitHub is not the binary registry.
-3. Confirm restored `SOURCE_SECRETS_KEY` matches the restored SQLite ciphertext. An incorrect Fernet key makes the personal source passwords undecryptable.
-4. Validate without printing secrets, and review the rendered Compose for volumes and local port:
-   ```bash
-   sudo docker compose -f /opt/homedocker/stacks/xtream-vod-unified/compose.yml config -q
-   sudo nginx -t
-   sudo docker volume inspect xtream-vod-bridge_xtream_vod_index --format '{{.Name}}'
-   ```
-5. Only when restore and nginx allowlist are verified, start **one** service:
-   ```bash
-   sudo docker compose -f /opt/homedocker/stacks/xtream-vod-unified/compose.yml up -d --no-build --pull never
-   ```
-6. Wait for the 60s health cycle, then test:
-   ```bash
-   sudo docker inspect xtream-vod-unified --format 'HEALTH={{.State.Health.Status}} RESTARTS={{.RestartCount}}'
-   curl --noproxy '*' -sS -o /dev/null -w 'LIVE=%{http_code}\n' http://127.0.0.1:18769/live
-   curl --noproxy '*' -sS -o /dev/null -w 'READY=%{http_code}\n' http://127.0.0.1:18769/ready
-   ```
-   Both URLs should be HTTP 200, with Docker health `healthy`. Confirm `/admin/` redirects unauthenticated users to the sign-in page, and validate authorized manifest/playback separately without pasting tokens into public logs.
-
-### nginx is mandatory for protected Web UI
-
-Do not directly expose backend :18769. Host nginx owns TLS :18450 and uses explicit public allowlist `/a/*`, `/play/*`. Private `/admin/*` must use `auth_request` to the internal auth gate; `/admin-signin/*` is the public HTTPS login form. Deny public `/api/*`, `/assets/*`, `/gateway/*`, `/console`, and `/`. Use the recovered **tested production** nginx config (not archived old `:18768` snippets); run `nginx -t` before any reload. A wrong nginx catch-all previously exposed internal Admin endpoints.
-
-## Path B — source build for a disposable test stack
+## 1. Download and configure
 
 ```bash
-git clone https://github.com/olivergiangvu/xtream-vod-bridge.git
+git clone --branch v0.6.2 https://github.com/olivergiangvu/xtream-vod-bridge.git
 cd xtream-vod-bridge
-git checkout v0.6.0
-python3 -m pip install -r requirements.txt
-python3 -m unittest discover -s tests -v
-node --check admin/assets/app.js
-node --check admin/assets/workspace.js
-python3 scripts/check_repo.py
-docker build -f Dockerfile.unified -t xtream-vod-unified:local-test .
+cp .env.example production.env
+chmod 600 production.env
+nano production.env
 ```
 
-This yields **your own** image ID, not the SHA of the accepted HomeDocker image. For disposable testing, create a separate directory, local env/secrets, non-production volume and port, then explicitly reference `xtream-vod-unified:local-test`; **never** run root `compose.yaml` against the production external volume. Test auth/manifest/Range playback and nginx routing before proposing production promotion.
+Replace placeholders with your own values:
 
-## Configuration
+| Setting | Purpose |
+| --- | --- |
+| PUBLIC_BASE_URL, ADMIN_PUBLIC_ORIGIN | Your externally reachable HTTPS origin, including nonstandard port if used |
+| XTREAM_BASE_URL, XTREAM_USERNAME, XTREAM_PASSWORD | Authorized global provider; required by the current startup validator |
+| ADDON_TOKEN, ADMIN_TOKEN, PLAYBACK_SECRET | Three independent random secrets, each at least 32 characters |
+| SOURCE_SECRETS_KEY | Persistent Fernet key; store with the encrypted database backup |
+| XTREAM_UNIFIED_MODE | 1 |
+| LEGACY_SYNC_ENABLED | 1 for global provider sync; change only if you understand the behavior |
 
-Copy the non-secret example [`.env.example`](../.env.example) to a **private** `production.env` in your runtime directory, then enter real credentials only there; use mode `0600`. Key variables:
-- `PUBLIC_BASE_URL`: externally reachable trusted HTTPS origin with port (e.g. `https://your.example:18450`), no credentials and no custom `/xtream-vod` prefix unless your reverse proxy has been explicitly engineered for it.
-- `ADDON_TOKEN`, `ADMIN_TOKEN`, `PLAYBACK_SECRET`: independent random secrets, not a reused password.
-- `XTREAM_BASE_URL`, `XTREAM_USERNAME`, `XTREAM_PASSWORD`: optional/required according to the configured legacy global provider; keep them server-side.
-- `SOURCE_SECRETS_KEY`: persistent Fernet key for personal encrypted sources. **Back up paired with SQLite**.
-- `XTREAM_UNIFIED_MODE=1`, `LEGACY_SYNC_ENABLED=1`: accepted HomeDocker Unified scheduler settings.
+Use openssl rand -hex 32 three separate times. Generate the Fernet key with Python and cryptography as described in .env.example (or inside the built image). Never reuse secrets or put provider credentials in public URLs.
 
-See [operations](operations.md) before enabling any Watchtower/Dockhand auto-redeploy; `pull_policy: never` and immutable image SHA intentionally prevent untested updates.
+## 2. Build and start a new, independent installation
 
-## Limitations
+```bash
+docker build -f Dockerfile.unified -t xtream-vod-unified:0.6.2 .
+docker run --rm --entrypoint python xtream-vod-unified:0.6.2 -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'
+```
 
-No registry image download, automated safe WAN nginx installer, full bare-metal recovery test or universal provider success is claimed. The historical v0.3–v0.5 LAN and Canary scripts are retained as reference, not current deployment recipes.
+The second command prints a new private key for a **new** installation only. Never replace the key of an existing database.
+
+Save the following as compose.install.yml in this checkout. It creates its own named volume; do not use it against an existing live volume.
+
+```yaml
+services:
+  unified:
+    image: xtream-vod-unified:0.6.2
+    pull_policy: never
+    restart: unless-stopped
+    env_file: production.env
+    ports:
+      - "127.0.0.1:18769:8767"
+    volumes:
+      - vod_data:/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,size=16m
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8767/live',timeout=3)"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+volumes:
+  vod_data:
+```
+
+```bash
+docker compose -f compose.install.yml config -q
+docker compose -f compose.install.yml up -d
+curl -fsS http://127.0.0.1:18769/live
+curl -fsS http://127.0.0.1:18769/ready
+docker compose -f compose.install.yml exec unified python -m admin_auth set-password
+```
+
+Choose a strong Owner password (14+ characters). This interactive command sets the initial Owner password; rerunning revokes browser sessions. If readiness fails, check service logs locally, volume permissions and required configuration. Do not publish the backend.
+
+## 3. Configure protected HTTPS
+
+The following is a **configuration example for a dedicated host nginx TLS server block**, adapted from the repository's unified routing design. Do not paste it into an existing unrelated vhost. Keep the backend loopback-only. Configure your own hostname/certificate and matching PUBLIC_BASE_URL/ADMIN_PUBLIC_ORIGIN. The same origin must be used for login and playback.
+
+```nginx
+# Inside your dedicated HTTPS server { } block:
+location = /__xtream_admin_gate_check {
+    internal;
+    auth_basic off;
+    auth_request off;
+    proxy_pass http://127.0.0.1:18769/api/auth/gate-check;
+    proxy_pass_request_body off;
+    proxy_set_header Content-Length "";
+    proxy_set_header Cookie $http_cookie;
+    proxy_set_header Authorization "";
+    proxy_set_header X-Forwarded-Proto https;
+    access_log off;
+}
+location @xtream_login {
+    return 302 /admin-signin/;
+}
+location ^~ /admin-signin/ {
+    auth_basic off;
+    auth_request off;
+    proxy_pass http://127.0.0.1:18769/gateway/;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-For "";
+    proxy_set_header Authorization "";
+    client_max_body_size 4k;
+    access_log off;
+}
+location ^~ /admin/ {
+    auth_basic off;
+    auth_request /__xtream_admin_gate_check;
+    error_page 401 = @xtream_login;
+    proxy_pass http://127.0.0.1:18769/;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-For "";
+    proxy_set_header Authorization "";
+    access_log off;
+}
+location ^~ /a/ {
+    proxy_pass http://127.0.0.1:18769;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-Proto https;
+    access_log off;
+}
+location ^~ /play/ {
+    proxy_pass http://127.0.0.1:18769;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_buffering off;
+    proxy_read_timeout 300s;
+    access_log off;
+}
+location / { return 404; }
+```
+
+Validate nginx -t before reload. This example is not a tested turnkey WAN installer; review TLS, headers, login, Range streaming and access restrictions in your own environment before exposing it. Do not loosen the boundary if login fails.
+
+From an unauthenticated browser, /admin/ and /admin/api/overview must redirect to sign-in, /admin-signin/ must show a login form, and /, /api/, /assets/, /gateway/, /console/ and the internal gate must not be public. Confirm a valid Owner login and logout. Test a private manifest and authorized playback. Keep a trusted network restriction until all checks pass.
+
+## 4. Use the service
+
+Open https://YOUR-HOST/admin/ (include your configured port). Sign in as owner, create a source and manifest using [the illustrated user guide](usage.md). Keep database and encryption key backups together. Do not enable automatic replacement of this local build.
+
+For existing deployments, [operations](operations.md) describes maintenance and the historical recovery record. Never start a second writer against the same database.
