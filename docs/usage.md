@@ -1,8 +1,8 @@
-# Using Xtream VOD Unified v0.6.0
+# Use Xtream VOD Unified
 
 [Home](../README.md) · [Install](install.md) · [Operations](operations.md)
 
-These are the actual Admin/User UI labels observed during HomeDocker acceptance, not inferred future features.
+Use this guide after completing [installation](install.md). Screenshots illustrate the existing workspace and administration UI.
 
 ## 1. Sign in
 
@@ -26,7 +26,7 @@ Do not paste manifest URLs into issues, screenshots, public browsers, or support
 
 ### Status of personal playback
 
-The UI, private source forms, RBAC and manifest lifecycle are implemented. **End-to-end new-provider manifest→real player playback was not fully demonstrated** at v0.6.0 acceptance. Test with your own provider before replacing fallback addons.
+Source Test and a created manifest do not guarantee playable streams for every provider. Test an actual movie and episode with your provider before replacing fallback addons.
 
 ## 3. System Administration (Admin only)
 
@@ -42,7 +42,7 @@ Regular User accounts must not gain system-wide admin controls. Use encrypted re
 
 ## 4. Legacy addon compatibility
 
-Existing `/a/<token>/manifest.json` and signed `/play/*` clients were tested working after the Unified cutover; legacy AIOStreams integration remains intact. Addon priorities and sorting are managed in AIOStreams, not dictated by this bridge. Do not paste token-bearing URLs into public reports.
+Existing `/a/<token>/manifest.json` and signed `/play/*` integrations remain supported. Addon priorities and sorting are managed in AIOStreams, not dictated by this bridge. Do not paste token-bearing URLs into public reports.
 
 ## 5. Troubleshooting
 
@@ -56,4 +56,4 @@ Existing `/a/<token>/manifest.json` and signed `/play/*` clients were tested wor
 | Movie works, series missing | Source episode hydration/JIT settings; matching IMDb/TMDb IDs, season/episode shape |
 | Browser works but Dockhand shows Untracked | Read [Dockhand adoption](operations.md#dockhand-internal-stack-and-permissions) |
 
-See the [operator's screenshot notes](screenshots/README.md) and [open issue register](issue-triage-v0.6.md).
+See [Operations](operations.md) for backup and updates.
