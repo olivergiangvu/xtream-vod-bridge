@@ -1,6 +1,6 @@
 # Xtream VOD Unified
 
-[**Official v0.6.0 Stable source release**](https://github.com/olivergiangvu/xtream-vod-bridge/releases/tag/v0.6.0) · [Install / restore](docs/install.md) · [User guide](docs/usage.md) · [Operations / Dockhand](docs/operations.md) · [Migration](docs/migration-v060.md) · [Security](SECURITY.md)
+[**Official v0.6.2 Stable source release**](https://github.com/olivergiangvu/xtream-vod-bridge/releases/tag/v0.6.2) · [Release notes](docs/release/v0.6.2.md) · [Install / restore](docs/install.md) · [User guide](docs/usage.md) · [Operations / Dockhand](docs/operations.md) · [Migration](docs/migration-v060.md) · [Security](SECURITY.md)
 
 Xtream VOD Unified is a private, self-hosted **Stremio/AIOStreams Movie & Series stream supplier** with a single FastAPI/Uvicorn container, signed playback relay, admin console and per-user Xtream/M3U VOD source workspace. It is not an AIOStreams metadata replacement or a live-TV/EPG system.
 
@@ -35,7 +35,7 @@ sha256:7a00ea49da7ff90bcff1823c45b183a779c5ea46424331fa397308c3ab6e1ebd
 
 The convenience local Docker tag `homedocker/xtream-vod-unified:0.6.0-stable` points to that image **on the existing HomeDocker only**; it is *not* a registry download URL. That historical production image came from a locally patched Canary image. A new source rebuild is not proven image-equivalent and must be retested before substitution.
 
-> **Deployment observation (2026-12-14):** the running HomeDocker container now uses local tag `homedocker/xtream-vod-unified:0.6.2-beta-variants`, healthy with zero restarts at the audit snapshot. Candidate source branch: [beta/v0.6.2-variant-resilience](https://github.com/olivergiangvu/xtream-vod-bridge/tree/beta/v0.6.2-variant-resilience). No exact matching version tag was found. The current image is not the historical v0.6.0 image described above; do not substitute that older image or Compose reference as a routine update. The subsequent audit verified exact SHA-256 parity for `/srv/app.py` against that branch. Full image equivalence and complete variant/playback/security acceptance remain open; v0.6.0 is still the published stable source release.
+> **Deployment observation (2026-12-14):** the existing healthy HomeDocker container runs local `homedocker/xtream-vod-unified:0.6.2-beta-variants`. Its `/srv/app.py` matched the candidate branch exactly; the owner accepted the running build. Stable v0.6.2 is now published after CI, CodeQL and a clean Unified image build/module readability check. The local beta image remains in production until deliberately updated. The source release does not provide a registry image or assert bit-for-bit equivalence; retain current image/data and do not substitute the historical v0.6.0 Compose reference as an update.
 
 ## HomeDocker production architecture
 
