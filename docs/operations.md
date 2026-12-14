@@ -1,54 +1,40 @@
-# Operations, health and Dockhand — v0.6.0
+# Operations — Xtream VOD Unified
 
 [Home](../README.md) · [Install](install.md) · [User guide](usage.md)
 
-## Production read-only checks
+## Check the running service
+
+From your existing Compose directory, use the same project name and file(s) that started the service. For the new-install example:
 
 ```bash
-sudo docker inspect xtream-vod-unified \
-  --format 'STATE={{.State.Status}} HEALTH={{.State.Health.Status}} RESTARTS={{.RestartCount}} IMAGE={{.Image}}'
-sudo docker inspect xtream-vod-unified \
-  --format 'COMPOSE={{index .Config.Labels "com.docker.compose.project.config_files"}}'
-sudo docker compose -f /opt/homedocker/stacks/xtream-vod-unified/compose.yml config -q
-curl --noproxy '*' -sS -o /dev/null -w 'READY=%{http_code}\n' http://127.0.0.1:18769/ready
+docker compose -f compose.install.yml ps
+curl -fsS http://127.0.0.1:18769/live
+curl -fsS http://127.0.0.1:18769/ready
+docker compose -f compose.install.yml logs --tail=80 unified
 ```
 
-Expected image ID: `sha256:7a00ea49da7ff90bcff1823c45b183a779c5ea46424331fa397308c3ab6e1ebd`. Canonical Compose must be `/opt/homedocker/stacks/xtream-vod-unified/compose.yml`, backend bound to loopback 18769, production external SQLite volume mounted at `/data`. During 16 October 2026 acceptance it was Healthy with **0 restarts**; this is not a perpetual uptime claim.
+Liveness checks the process; readiness checks SQLite. Redact all provider credentials, manifest and signed playback URLs from reports. Keep access logging off for token-bearing paths.
 
-Use `sudo docker logs --tail 50 xtream-vod-unified` locally only; **redact tokens/private URLs before sharing**. Do not enable global Uvicorn access logs that could leak signed URLs.
+## Backup and recovery
 
-## Dockhand Internal stack and permissions
+Back up a consistent SQLite snapshot (including all application data), matching SOURCE_SECRETS_KEY, the complete private production.env, Compose, nginx configuration and the exact local image/verified image archive. Use an online SQLite backup or a controlled stop for consistent storage. An image backup alone cannot restore user accounts or encrypted source credentials.
 
-![Operator screenshot: xtream-vod-unified Running with Source Internal in Dockhand](screenshots/dockhand-internal.webp)
+Restore the matching image, key and data without starting a second writer. Never restore an older checkpoint without considering newer data loss. The [historical HomeDocker DR record](deployment/homedocker-v0.6.md) is an example of one operator's recovery plan, not your instance's configuration.
 
-The operator's Dockhand **v1.0.53** screenshot confirms `xtream-vod-unified` in the Stacks table with **Source: Internal**, Status: Running, and path under `/opt/homedocker/stacks/`. This is *file-management integration*, not proof that a future one-click redeploy can read root-owned secrets.
+## Upgrade a local source build
 
-Observed file policy on HomeDocker after the ACL repair:
+1. Review the new stable release and keep the current image and backup.
+2. Build the target tag with Dockerfile.unified, not the legacy Dockerfile.
+3. Validate the new build in a separate test environment with independent storage and port. Check login, frontend readability, manifest and authorized Movie/Series Range playback.
+4. Update the image selector in the **existing** Compose project only; do not replace its private environment, volume or nginx routes.
+5. Recreate the existing unified service and verify health, readiness and playback. Roll back to the retained image if necessary.
 
-| Path | Owner:group | Unix mode | Purpose |
-| --- | --- | --- | --- |
-| `/opt/homedocker/stacks/xtream-vod-unified/` | `root:1000` | `0750` | Dockhand (GID 1000) can browse Compose directory |
-| `.../compose.yml` | `root:1000` | `0660` | Dockhand can read/edit canonical Compose |
-| `.../production.env` | `root:root` | `0600` | No ordinary direct reading by Dockhand UID 1000 |
+The current release is [v0.6.2](https://github.com/olivergiangvu/xtream-vod-bridge/releases/tag/v0.6.2), source-only. A local Docker tag is not a registry distribution; automatic registry update tools do not discover new source builds.
 
-UID 1000 in the container belongs to the `dockhand` application, GID 1000; its daemon also belongs to the Docker group. Docker control is highly privileged: these Unix file modes **do not sandbox an operator with Docker socket access**. Review who can access Dockhand before permitting redeploy.
+## Optional Docker dashboard
 
-ACL warning from original incident: changing `group owner` and running `chmod 750` without checking `group::` ACL entries left effective access denied. `getfacl` showed `group::---` although `ls -l` appeared to grant access. It was resolved by setting both the ACL group entries and masks (`g::r-x,m::r-x` for directory; `g::rw-,m::rw-` for Compose), then verifying inside the Dockhand container.
+A management dashboard can adopt an existing Compose project without redeploying it. Confirm the canonical Compose path and permissions first. Do not generate a duplicate stack or grant broad read access to secret files. Docker socket access is privileged. One-click redeploy requires a separate backup and compatibility check.
 
-**Adoption flow:** In Dockhand Stacks, choose the existing Untracked project → select existing absolute `compose.yml` → **Save only**. Do not click **Save & redeploy**, Pull/Update, or generate a second stack pointing to the same SQLite volume. After Save, the UI showed **Internal** and retained one production container. File ownership alone does not prove source-controlled lifecycle updates.
+## Troubleshooting
 
-### Future Dockhand redeploy caveat
-
-`production.env` is deliberately root-only and the Dockhand UI shows no environment variables. `env_file: ./production.env` is still required by canonical Docker Compose. A Dockhand-triggered redeploy has **not been tested** against this protected configuration; it may fail or unintentionally replace the running container. Make a point-in-time backup and test config/secrets access under controlled conditions before using any redeploy button. Avoid granting group read on all secret-bearing files just to enable a convenience feature.
-
-## Backups and restore
-
-Restic → rclone → OneDrive scheduling is operated outside this repository. Previously validated snapshot `4cee1ca2` passed integrity and selected restore-path reads. The local rollback archive created *after* that snapshot was **not** yet confirmed on OneDrive in the acceptance log. The operator chose to rely on the already configured scheduled backup rather than run another manual backup; verify a subsequent scheduled snapshot before claiming complete offsite archival.
-
-Never overwrite newer SQLite with pre-cutover rollback checkpoints without accepting loss of all later writes. Full replacement-hardware DR remains untested. See [DR runbook](deployment/homedocker-v0.6.md).
-
-## Version updates and boundaries
-
-The GitHub Release [v0.6.0](https://github.com/olivergiangvu/xtream-vod-bridge/releases/tag/v0.6.0) is **source-only**. Neither GitHub nor Docker Hub provides a verified public v0.6.0 image corresponding to the HomeDocker pinned image SHA. Monitoring `homedocker/xtream-vod-unified:0.6.0-stable` as a locally tagged image will not discover upstream registry updates.
-
-Do not enable blind Dockhand/WUD image pulls for this stack; use new verified image IDs and release acceptance only after rebuilding/testing separately.
+See [User guide](usage.md) for playback/source problems and [Security](../SECURITY.md) for private reporting. Do not expose the raw backend or bypass nginx session checks to fix login. Historical v0.6.0 restore and Dockhand instructions remain in the [v0.6.0 documentation](https://github.com/olivergiangvu/xtream-vod-bridge/blob/v0.6.0/docs/operations.md).
