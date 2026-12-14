@@ -54,6 +54,6 @@ Existing `/a/<token>/manifest.json` and signed `/play/*` integrations remain sup
 | Source Test succeeds, no streams | Run a source-specific Sync VOD; inspect provider media IDs, quotas and allowed CDN redirects; success is not guaranteed |
 | Private manifest no longer works | Verify user/source enabled, manifest not rotated/deleted, and configured public origin |
 | Movie works, series missing | Source episode hydration/JIT settings; matching IMDb/TMDb IDs, season/episode shape |
-| Browser works but Dockhand shows Untracked | Read [Dockhand adoption](operations.md#dockhand-internal-stack-and-permissions) |
+| Browser works but Dockhand shows Untracked | Read [Dockhand adoption](operations.md#optional-docker-dashboard) |
 
 See [Operations](operations.md) for backup and updates.
