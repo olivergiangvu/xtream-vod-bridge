@@ -1,83 +1,49 @@
 # Xtream VOD Unified
 
-[**Official v0.6.2 Stable source release**](https://github.com/olivergiangvu/xtream-vod-bridge/releases/tag/v0.6.2) · [Release notes](docs/release/v0.6.2.md) · [Install / restore](docs/install.md) · [User guide](docs/usage.md) · [Operations / Dockhand](docs/operations.md) · [Migration](docs/migration-v060.md) · [Security](SECURITY.md)
+Bring your authorized Xtream/M3U movie and series sources into AIOStreams or Stremio through a self-hosted addon, with a web workspace for managing providers and manifests.
 
-Xtream VOD Unified is a private, self-hosted **Stremio/AIOStreams Movie & Series stream supplier** with a single FastAPI/Uvicorn container, signed playback relay, admin console and per-user Xtream/M3U VOD source workspace. It is not an AIOStreams metadata replacement or a live-TV/EPG system.
+[![Stable](https://img.shields.io/badge/Stable-v0.6.2-blue)](https://github.com/olivergiangvu/xtream-vod-bridge/releases/tag/v0.6.2) [![CI](https://github.com/olivergiangvu/xtream-vod-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/olivergiangvu/xtream-vod-bridge/actions/workflows/ci.yml)
 
-## Interface walkthrough
-
-The screenshots below were supplied by the HomeDocker operator during **16 October 2026 acceptance**. They show real UI state, not a claim that every upstream provider or personal manifest flow has passed end-to-end testing.
-
-| Workspace | Administration |
-| --- | --- |
-| ![My Sources & Addons screenshot from HomeDocker](docs/screenshots/ui-workspace.webp) | ![System Administration screenshot from HomeDocker](docs/screenshots/ui-admin.webp) |
-| **My Workspace:** add/test/sync owned Xtream/M3U sources and manage personal manifest tokens | **System Administration:** Owner account management and catalog health |
-
-![Dockhand Internal stack screenshot from HomeDocker](docs/screenshots/dockhand-internal.webp)
-
-Dockhand **Source: Internal** confirms management registration of the single production stack without a production redeploy. It does not prove future one-click redeploy viability.
-
-See the [illustrated usage guide](docs/usage.md) and [Dockhand operations guide](docs/operations.md) for screenshots and steps.
+[Install](docs/install.md) · [User guide](docs/usage.md) · [Operations](docs/operations.md) · [Release notes](docs/release/v0.6.2.md)
 
 ## Features
 
-- Legacy and personal Stremio/AIOStreams manifest routing at `/a/*`, signed Movie/Series playback and HTTP Range relay at `/play/*`.
-- One unified process with one SQLite-backed index; legacy and personal source isolation, identity-first IMDb/TMDb matching and configurable Series JIT.
-- User-owned HTTPS Xtream Codes and M3U VOD source configuration; per-user private manifests with one-time shown URLs, rotation and revocation.
-- Owner/Admin and User roles; Safari-compatible sign-in, session and CSRF validation; encrypted source credentials using private `SOURCE_SECRETS_KEY`.
-- Hardened nginx HTTPS boundary: public addon endpoints only, session-gated `/admin/`, public login gateway `/admin-signin/`, default-deny other backend routes.
+- Movie and series stream matching using IMDb/TMDb identity.
+- Multiple quality/format variants, including supported DV/HDR labels; progressive series hydration.
+- Personal source workspaces and private addon manifests.
+- User/Owner accounts, encrypted source credentials and signed playback relay.
+- One Docker container, one SQLite store, protected HTTPS web UI.
 
-**Historical v0.6.0 production baseline (2026-10-16)**, not a published container registry image. The image is identified by immutable Docker image ID:
-
-```text
-sha256:7a00ea49da7ff90bcff1823c45b183a779c5ea46424331fa397308c3ab6e1ebd
-```
-
-The convenience local Docker tag `homedocker/xtream-vod-unified:0.6.0-stable` points to that image **on the existing HomeDocker only**; it is *not* a registry download URL. That historical production image came from a locally patched Canary image. A new source rebuild is not proven image-equivalent and must be retested before substitution.
-
-> **Deployment observation (2026-12-14):** the existing healthy HomeDocker container runs local `homedocker/xtream-vod-unified:0.6.2-beta-variants`. Its `/srv/app.py` matched the candidate branch exactly; the owner accepted the running build. Stable v0.6.2 is now published after CI, CodeQL and a clean Unified image build/module readability check. The local beta image remains in production until deliberately updated. The source release does not provide a registry image or assert bit-for-bit equivalence; retain current image/data and do not substitute the historical v0.6.0 Compose reference as an update.
-
-## HomeDocker production architecture
-
-```text
-Browser / AIOStreams / clients
-    |
-    v
-Host nginx HTTPS :18450
-  public  /a/* /play/*
-  gated   /admin/*  (auth_request)
-  login   /admin-signin/*
-  deny    /, /api/*, /assets/*, /gateway/*, /console/*
-    |
-    v
-127.0.0.1:18769 -> xtream-vod-unified:8767
-    |
-    v
-external Docker volume xtream-vod-bridge_xtream_vod_index
-```
-
-Canonical server-only Compose: `/opt/homedocker/stacks/xtream-vod-unified/compose.yml`; private `production.env` stays mode `0600`. **Never deploy the two retired legacy services against the same volume**.
-
-## Installation, usage and maintenance
-
-| Guide | Purpose |
+| My Workspace | Administration |
 | --- | --- |
-| [Install & recover](docs/install.md) | Prerequisites, verified image restore, source-build limitations, Compose and nginx |
-| [User guide](docs/usage.md) | Sign-in, My Workspace, Source Test/Sync, manifest creation and Owner tools |
-| [Operations & Dockhand](docs/operations.md) | Health, logs, SHA verification, Internal stack, least-privilege permissions |
-| [v0.6 migration](docs/migration-v060.md) | Single-container transition, rollback archive and change-control boundaries |
-| [Open issues / known limits](docs/issue-triage-v0.6.md) | Fixed/superseded work versus unresolved security and integration gates |
-| [DR runbook](docs/deployment/homedocker-v0.6.md) | Full hardware restore prerequisites, data/key pairing, rollback risks |
-| [Acceptance evidence](docs/release/0.6-unified-stable-gates.md) | Tested runtime, known image SHA and deferred full DR test |
+| ![Source and manifest workspace](docs/screenshots/ui-workspace.webp) | ![System administration](docs/screenshots/ui-admin.webp) |
+| Add, test and sync sources; create manifests | Manage users and view catalog health |
 
-## Verified and not verified
+## How it works
 
-**Verified on 2026-10-16:** healthy single container, 0 restarts, correctly pinned image ID, loopback backend, secure HTTPS admin redirect, Safari Owner UI, legacy manifest/existing playback, canonical Compose ownership, Dockhand **Internal** registration, 22 old image tags removed without deleting the production volume.
+```mermaid
+flowchart LR
+  P[Authorized VOD sources] --> X[Xtream VOD Unified]
+  X <--> D[(SQLite)]
+  X -->|Private addon manifest / streams| A[AIOStreams or Stremio]
+  A --> C[Player]
+  U[Web workspace] --> X
+```
 
-**Not yet proven:** all personal Xtream/M3U providers end-to-end; full bare-metal restore; equivalence of a clean build to the locally patched stable image; complete DNS-rebinding proof for all outbound transports. Please see the open issues rather than assuming these gates are closed.
+## Install
 
-## Security
+Requirements: Linux, Docker Compose, an authorized VOD provider, and a trusted HTTPS reverse proxy. v0.6.2 is a **source release**: build the Unified image locally; there is no public Docker image to pull.
 
-This repository is public; **never commit** `production.env`, Fernet `SOURCE_SECRETS_KEY`, provider URLs with credentials, signed addon URLs, manifest tokens, SQLite files, raw sessions, restic passwords or Docker exports. Read [SECURITY.md](SECURITY.md) before opening ports.
+```bash
+git clone --branch v0.6.2 https://github.com/olivergiangvu/xtream-vod-bridge.git
+cd xtream-vod-bridge
+docker build -f Dockerfile.unified -t xtream-vod-unified:0.6.2 .
+```
 
-Use only authorized media sources and respect provider terms.
+Follow the [installation guide](docs/install.md) to set private environment values, create an independent persistent volume, start the container and configure the HTTPS authentication boundary. The root compose.yaml is a historical restore reference, not a new-install template.
+
+## Use it
+
+Sign in to your protected /admin/ page. Add an authorized source, Test and Sync VOD, create a personal manifest and copy its URL privately into AIOStreams or Stremio. Test playback before relying on a new provider. The addon supplies VOD streams, not live TV/EPG or a replacement metadata service.
+
+[User guide](docs/usage.md) · [Updates and backup](docs/operations.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md). Never expose the raw backend, private manifests, provider credentials or database/key material.
