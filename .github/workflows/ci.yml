@@ -54,3 +54,35 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Verify sensitive local config is not tracked
         run: python scripts/check_repo.py
+
+      - name: Build and inspect actual unified image (no production credentials)
+        run: |
+          docker build -f Dockerfile.unified -t xtream-vod-unified:ci .
+          docker run --rm --network none --entrypoint python xtream-vod-unified:ci -c 'import app, unified_app; assert app.VERSION; assert unified_app.application; from pathlib import Path; assert Path("/srv/admin/assets/app.js").read_bytes(); assert Path("/srv/admin/assets/workspace.js").read_bytes()'
+  publish_v062:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'olivergiangvu/xtream-vod-bridge'
+    needs: unit-tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish exact accepted v0.6.2 source (no registry or deployment)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ "$(git hash-object app.py)" != c11349e28b4b5e2aa524dcddb4cdef45abdde0af || "$(git hash-object Dockerfile.unified)" != b64a84461e3e65f2ee2a9766c0ebe8e2bb927a92 ]]; then
+            echo "Not the qualified v0.6.2 source; no publication."
+            exit 0
+          fi
+          test -s docs/release/v0.6.2.md
+          if gh release view v0.6.2 >/dev/null 2>&1; then
+            echo "Release already exists; retain it."
+            exit 0
+          fi
+          if git ls-remote --exit-code --tags origin refs/tags/v0.6.2 >/dev/null 2>&1; then
+            echo "Tag already exists without release; review manually."
+            exit 1
+          fi
+          gh release create v0.6.2 --target "$GITHUB_SHA" --title "Xtream VOD Unified v0.6.2 — Stable" --notes-file docs/release/v0.6.2.md --latest
