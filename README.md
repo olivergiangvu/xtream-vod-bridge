@@ -27,13 +27,15 @@ See the [illustrated usage guide](docs/usage.md) and [Dockhand operations guide]
 - Owner/Admin and User roles; Safari-compatible sign-in, session and CSRF validation; encrypted source credentials using private `SOURCE_SECRETS_KEY`.
 - Hardened nginx HTTPS boundary: public addon endpoints only, session-gated `/admin/`, public login gateway `/admin-signin/`, default-deny other backend routes.
 
-**Current production is a specifically accepted HomeDocker deployment**, not a published container registry image. The image is identified by immutable Docker image ID:
+**Historical v0.6.0 production baseline (2026-10-16)**, not a published container registry image. The image is identified by immutable Docker image ID:
 
 ```text
 sha256:7a00ea49da7ff90bcff1823c45b183a779c5ea46424331fa397308c3ab6e1ebd
 ```
 
-The convenience local Docker tag `homedocker/xtream-vod-unified:0.6.0-stable` points to that image **on the existing HomeDocker only**; it is *not* a registry download URL. Production came from a locally patched Canary image. A new source rebuild is not proven image-equivalent and must be retested before substitution.
+The convenience local Docker tag `homedocker/xtream-vod-unified:0.6.0-stable` points to that image **on the existing HomeDocker only**; it is *not* a registry download URL. That historical production image came from a locally patched Canary image. A new source rebuild is not proven image-equivalent and must be retested before substitution.
+
+> **Deployment observation (2026-12-14):** the running HomeDocker container now uses local tag `homedocker/xtream-vod-unified:0.6.2-beta-variants`, healthy with zero restarts at the audit snapshot. Candidate source branch: [beta/v0.6.2-variant-resilience](https://github.com/olivergiangvu/xtream-vod-bridge/tree/beta/v0.6.2-variant-resilience). No exact matching version tag was found. The current image is not the historical v0.6.0 image described above; do not substitute that older image or Compose reference as a routine update. Source/image equivalence and complete variant/playback/security acceptance remain open; v0.6.0 is still the published stable source release.
 
 ## HomeDocker production architecture
 
