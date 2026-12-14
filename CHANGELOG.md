@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.2 — 2026-12-14: Stable source release
+
+- Owner accepted the deployed variant-resilience beta; audited `/srv/app.py` source matched the candidate. Promoted as [v0.6.2](https://github.com/olivergiangvu/xtream-vod-bridge/releases/tag/v0.6.2) with stable version metadata after CI, CodeQL and Unified Docker build checks.
+- Preserves DV/HDR/quality variants, distinct stream variants, configurable result cap and progressive series hydration, personal sources and signed playback.
+- Existing HomeDocker container/data unchanged; prior v0.6.0 image and Compose references remain historical. [Release notes](docs/release/v0.6.2.md).
+
 ## 0.6.0 — 2026-10-16: HomeDocker operational Stable
 
 - Unified Movie/Series addon, signed playback and Owner/User Web UI into one Uvicorn runtime.
