@@ -38,7 +38,7 @@ docker build -f Dockerfile.unified -t xtream-vod-unified:0.6.2 .
 docker run --rm --entrypoint python xtream-vod-unified:0.6.2 -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'
 ```
 
-The second command prints a new private key for a **new** installation only. Never replace the key of an existing database.
+The second command prints a new private key for a **new** installation only. Put it into SOURCE_SECRETS_KEY in production.env before starting. Never replace the key of an existing database.
 
 Save the following as compose.install.yml in this checkout. It creates its own named volume; do not use it against an existing live volume.
 
